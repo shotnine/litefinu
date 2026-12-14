@@ -17,6 +17,7 @@ import { focusManager } from '../ui/FocusManager.js';
 import { logger } from '../utils/Logger.js';
 import { pinManager } from '../utils/PinManager.js';
 import { storage } from '../utils/StorageService.js';
+import { platformInfo } from '../utils/PlatformInfo.js';
 
 const log = logger.create('OfflinePage');
 
@@ -52,6 +53,11 @@ class OfflinePage extends Page {
                     <div class="offline-actions" id="offline-actions">
                         <button class="btn btn-primary retry-btn focusable" tabindex="0" data-i18n="ButtonTryAgain">${i18n.t('ButtonTryAgain')}</button>
                         <button class="btn btn-secondary change-server-btn focusable" tabindex="0" data-i18n="ButtonChangeServer">${i18n.t('ButtonChangeServer')}</button>
+                        ${
+                            platformInfo.isTizen
+                                ? `<button class="btn btn-secondary browse-usb-btn focusable" tabindex="0" data-i18n="BrowseUsb">${i18n.t('BrowseUsb')}</button>`
+                                : ''
+                        }
                     </div>
                 </div>
                 
@@ -158,6 +164,16 @@ class OfflinePage extends Page {
                 state.set('offline:returnPath', null); // Wipe pending return route
                 // Explicitly clear the saved server URL and all associated users
                 auth.logoutAll();
+            });
+        }
+
+        // Browse USB button (Tizen): local playback needs no server
+        const usbBtn = this.$('.browse-usb-btn');
+        if (usbBtn) {
+            usbBtn.addEventListener('click', () => {
+                log.info('Opening USB browser from offline page');
+                this._stopAutoRetry();
+                router.navigate('/usb');
             });
         }
 

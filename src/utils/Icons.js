@@ -68,6 +68,10 @@ const iconStyles = {
         supported: 'both',
         sidebarIcons: {
             logo: LOGO_SVG,
+            usb: {
+                outlined: `<svg width="32" height="32" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2h8v6h1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h1zm2 2v4h4V4zm-2 6v10h8V10z"/></svg>`,
+                filled: `<svg width="32" height="32" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2h8v6h-2V4h-4v4H8zM7 9h10a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1"/></svg>`
+            },
             back: {
                 outlined: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
                 filled: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`

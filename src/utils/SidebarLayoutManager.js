@@ -15,6 +15,7 @@
 import { storage } from './StorageService.js';
 import { logger } from './Logger.js';
 import { layoutManager } from '../ui/LayoutManager.js';
+import { platformInfo } from './PlatformInfo.js';
 
 const log = logger.create('SidebarLayoutManager');
 
@@ -34,6 +35,7 @@ const CLASSIC_STATIC_ITEMS = [
     { id: 'random', label: 'Random' },
     { id: 'syncplay', label: 'SyncPlay' },
     { id: 'livetv', label: 'Live TV', hidden: true },
+    { id: 'usb', label: 'UsbStorage' },
     { id: 'settings', label: 'Settings' },
     { id: 'librariesContainer', label: 'Libraries' }
 ];
@@ -52,6 +54,7 @@ const MODERN_STATIC_ITEMS = [
     { id: 'random', label: 'Random' },
     { id: 'syncplay', label: 'SyncPlay' },
     { id: 'livetv', label: 'Live TV', hidden: true },
+    { id: 'usb', label: 'UsbStorage' },
     { id: 'librariesContainer', label: 'Libraries' },
     { id: 'settings', label: 'Settings' }
 ];
@@ -335,7 +338,9 @@ class SidebarLayoutManager {
      */
     getStaticItems() {
         const isModern = !layoutManager.isClassicSidebarLayout();
-        return isModern ? MODERN_STATIC_ITEMS : CLASSIC_STATIC_ITEMS;
+        const items = isModern ? MODERN_STATIC_ITEMS : CLASSIC_STATIC_ITEMS;
+        // USB drive browsing relies on the Tizen filesystem API
+        return platformInfo.isTizen ? items : items.filter((item) => item.id !== 'usb');
     }
 }
 

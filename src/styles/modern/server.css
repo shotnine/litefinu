@@ -98,7 +98,8 @@ html[data-layout-login="modern"] .modern-server-buttons-row .connect-btn span::b
     margin-right: 12px;
 }
 
-html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn {
+html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn,
+html[data-layout-login="modern"] .modern-server-buttons-row .browse-usb-btn {
     flex: 1;
     height: 68px;
     background: var(--jf-surface, #0f0f0f);
@@ -116,14 +117,17 @@ html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-header
     transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
-html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn .proxy-headers-icon {
+html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn .proxy-headers-icon,
+html[data-layout-login="modern"] .modern-server-buttons-row .browse-usb-btn .proxy-headers-icon {
     margin-right: 12px;
     stroke: currentColor;
     opacity: 0.9;
 }
 
 html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn:focus,
-html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn.focused {
+html[data-layout-login="modern"] .modern-server-buttons-row .browse-usb-btn:focus,
+html[data-layout-login="modern"] .modern-server-buttons-row .server-proxy-headers-btn.focused,
+html[data-layout-login="modern"] .modern-server-buttons-row .browse-usb-btn.focused {
     transform: scale(1.02);
     border-color: var(--jf-button-border-focus, #ffffff);
     background: var(--jf-card-bg-hover, #181818);

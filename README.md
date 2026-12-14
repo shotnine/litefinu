@@ -1,3 +1,28 @@
+> [!NOTE]
+> **LiteFinU** is a fork of [Litefin](https://github.com/MoazSalem/litefin) by [Moaz Salem](https://github.com/MoazSalem). All credit for Litefin goes to its author; this fork is licensed under MPL-2.0 like upstream.
+>
+> It adds **USB drive playback on Samsung Tizen TVs**, with or without a Jellyfin server, and installs **alongside** Litefin (package ID `LiteFinUsb`, app name LiteFinU) instead of replacing it.
+
+## USB Playback (LiteFinU)
+
+Open it from **USB** in the sidebar, or **Browse USB** on the server-connect and server-offline screens. Folders are listed first, then video and audio files; Back goes up a folder.
+
+| Remote | Action |
+|---|---|
+| OK / Play / Pause | Play or pause |
+| ◀ ▶ | Seek −10 s / +30 s (presses add up) |
+| Rewind / Fast Forward | Seek −60 s / +60 s |
+| ▲ | Next audio track |
+| ▼ | Subtitles: off, a sidecar file, or embedded tracks |
+| Previous / Next, Channel ▲▼ | Previous / next file in the folder |
+| Back / Stop | Leave the player |
+
+- A subtitle file next to the video with the same name (`Movie.srt`, `Movie.en.srt`) loads automatically.
+- Unfinished files resume where you stopped; when a file ends, the next one in the folder plays.
+- Uses the TV's native AVPlay engine, so it plays whatever the TV itself can decode.
+
+---
+
 <h1 align="center">Litefin</h1>
 <h3 align="center">Jellyfin & Emby Client for Smart TVs (Tizen, webOS, Android TV, Fire TV), Desktop (Windows, Linux, macOS) and Web</h3>
 

@@ -1,0 +1,247 @@
+/**
+ * ============================================================================
+ * Litefin Tizen - USB Browser & Player Styles
+ * ============================================================================
+ * Uses child margins instead of flex gap and solid scrims instead of
+ * backdrop-filter, so it renders the same on Tizen 2.4 through 9.
+ * ============================================================================
+ */
+
+/* ==========================================================================
+   Browser
+   ========================================================================== */
+
+.usb-page {
+    padding: 50px 80px 0 60px;
+    padding: 50px 80px 0 var(--page-padding, 60px);
+    box-sizing: border-box;
+}
+
+.usb-header {
+    -webkit-flex-shrink: 0;
+    flex-shrink: 0;
+    margin-bottom: 24px;
+}
+
+.usb-title {
+    font-size: 2.6rem;
+    font-weight: 700;
+    color: var(--jf-text-primary);
+    margin: 0 0 6px 0;
+}
+
+.usb-path {
+    font-size: 1.3rem;
+    color: var(--jf-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.usb-list {
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px 12px 60px 4px;
+}
+
+.usb-item {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-align-items: center;
+    align-items: center;
+    width: 100%;
+    max-width: 1500px;
+    min-height: 76px;
+    margin: 0 0 8px 0;
+    padding: 10px 24px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 12px;
+    background: var(--jf-card-bg, rgba(255, 255, 255, 0.05));
+    color: var(--jf-text-primary);
+    font-size: 1.45rem;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+}
+
+.usb-item.focused,
+.usb-item:hover {
+    background: var(--jf-accent, #00a4dc);
+    color: var(--jf-text-on-accent, #ffffff);
+}
+
+.usb-item-icon {
+    -webkit-flex-shrink: 0;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    margin-right: 22px;
+    opacity: 0.9;
+}
+
+.usb-item-icon svg {
+    display: block;
+}
+
+.usb-item-name {
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.usb-item-size {
+    -webkit-flex-shrink: 0;
+    flex-shrink: 0;
+    margin-left: 24px;
+    font-size: 1.15rem;
+    opacity: 0.7;
+}
+
+.usb-empty {
+    font-size: 1.5rem;
+    color: var(--jf-text-secondary);
+    padding: 40px 4px;
+}
+
+/* ==========================================================================
+   Player
+   ========================================================================== */
+
+/* Transparent so the AVPlay hardware plane behind the WebView shows through */
+.usb-player-page {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: transparent;
+    z-index: 2000;
+}
+
+.page.usb-player-page::before {
+    display: none !important;
+}
+
+.usb-audio-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+    background: #101014;
+    color: #ffffff;
+}
+
+.usb-audio-card.hidden {
+    display: none;
+}
+
+.usb-audio-icon {
+    opacity: 0.5;
+    margin-bottom: 30px;
+}
+
+.usb-audio-name {
+    font-size: 2.2rem;
+    max-width: 80%;
+    text-align: center;
+}
+
+.usb-subtitle {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: 90px;
+    text-align: center;
+    color: #ffffff;
+    font-size: 2.6rem;
+    line-height: 1.3;
+    text-shadow: 0 0 6px #000000, 2px 2px 2px #000000;
+    pointer-events: none;
+}
+
+.usb-spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin: -40px 0 0 -40px;
+    width: 80px;
+    height: 80px;
+}
+
+.usb-osd {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 60px 80px 40px 80px;
+    background: -webkit-linear-gradient(bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 100%);
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0) 100%);
+    color: #ffffff;
+}
+
+/* While the OSD is up, lift the subtitle above it */
+.usb-player-page.osd-visible .usb-subtitle {
+    bottom: 290px;
+}
+
+.usb-osd-title {
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.usb-osd-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.25);
+    overflow: hidden;
+}
+
+.usb-osd-fill {
+    width: 0;
+    height: 100%;
+    background: var(--jf-accent, #00a4dc);
+}
+
+.usb-osd-row {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+    margin-top: 12px;
+    font-size: 1.35rem;
+}
+
+.usb-osd-tracks {
+    -webkit-justify-content: flex-start;
+    justify-content: flex-start;
+    opacity: 0.85;
+}
+
+.usb-osd-tracks span {
+    margin-right: 40px;
+}
+
+.usb-osd-hint {
+    margin-top: 14px;
+    font-size: 1.1rem;
+    opacity: 0.6;
+}

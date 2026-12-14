@@ -150,6 +150,7 @@ class LoginPage extends Page {
                                 </svg>
                                 <span>${i18n.t('ProxyHeaders') || 'Proxy Headers'}</span>
                             </button>
+                            ${this._renderUsbButton(18)}
                         </div>
                         <p class="login-error" id="server-error"></p>
 
@@ -354,6 +355,7 @@ class LoginPage extends Page {
                                     </svg>
                                     <span>${i18n.t('ProxyHeaders') || 'Proxy Headers'}</span>
                                 </button>
+                                ${this._renderUsbButton(20)}
                             </div>
                         </div>
                         <p class="login-error" id="server-error"></p>
@@ -628,9 +630,32 @@ class LoginPage extends Page {
         }
     }
 
+    /**
+     * "Browse USB" button for the server screen (Tizen only), so local files
+     * can be played without connecting to a server.
+     * @param {number} iconSize
+     * @returns {string}
+     */
+    _renderUsbButton(iconSize) {
+        if (!platformInfo.isTizen) return '';
+        return `<button type="button" class="btn btn-secondary browse-usb-btn" tabindex="0">
+            <svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" class="proxy-headers-icon"><path fill="currentColor" stroke="none" d="M8 2h8v6h1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h1zm2 2v4h4V4zm-2 6v10h8V10z"/></svg>
+            <span data-i18n="BrowseUsb">${i18n.t('BrowseUsb')}</span>
+        </button>`;
+    }
+
     _bindEvents() {
         // Connect button
         this.$('.connect-btn')?.addEventListener('click', () => this._connectToServer());
+
+        // Browse USB (Tizen): play local files without connecting to a server
+        this.$$('.browse-usb-btn').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                log.info('Opening USB browser from login page');
+                router.navigate('/usb');
+            });
+        });
 
         // Custom Reverse Proxy Headers dialog button (both classic and modern templates)
         this.$$('.server-proxy-headers-btn').forEach((btn) => {

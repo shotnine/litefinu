@@ -746,6 +746,10 @@ const slideshowChunk = createPageChunkLoader(
 const emulatorChunk = createPageChunkLoader(
     () => import(/* webpackChunkName: "emulator" */ '../pages/EmulatorPage.js')
 );
+const usbBrowserChunk = createPageChunkLoader(() => import(/* webpackChunkName: "usb" */ '../pages/UsbBrowserPage.js'));
+const usbPlayerChunk = createPageChunkLoader(
+    () => import(/* webpackChunkName: "usb-player" */ '../pages/UsbPlayerPage.js')
+);
 const searchChunk = createPageChunkLoader(() => import(/* webpackChunkName: "search" */ '../pages/SearchPage.js'));
 const liveTvChunk = createPageChunkLoader(() => import(/* webpackChunkName: "livetv" */ '../pages/LiveTvPage.js'));
 const homeChunk = createPageChunkLoader(() => import(/* webpackChunkName: "home" */ '../pages/HomePage.js'));
@@ -1012,6 +1016,24 @@ class SlideshowPage extends AsyncPageProxy {
 class EmulatorPage extends AsyncPageProxy {
     constructor(options) {
         super(options, emulatorChunk);
+    }
+}
+
+/**
+ * Route proxy for the Tizen USB drive browser.
+ */
+class UsbBrowserPage extends AsyncPageProxy {
+    constructor(options) {
+        super(options, usbBrowserChunk);
+    }
+}
+
+/**
+ * Route proxy for local (USB) file playback with AVPlay.
+ */
+class UsbPlayerPage extends AsyncPageProxy {
+    constructor(options) {
+        super(options, usbPlayerChunk);
     }
 }
 
@@ -1652,6 +1674,9 @@ class App {
             path.startsWith('/offline') ||
             path.startsWith('/player') ||
             path.startsWith('/slideshow') ||
+            path.startsWith('/usb/play') ||
+            // Without a signed-in server the sidebar has nothing usable on the USB browser
+            (path.startsWith('/usb') && !state.get('user:authenticated')) ||
             path.startsWith('/emulator');
 
         if (isFullScreen) {
@@ -1782,6 +1807,12 @@ class App {
 
         // If the offline page is already active, ignore redundant triggers
         if (currentPath === '/offline' || currentPath.startsWith('/offline?') || currentPath.startsWith('/offline/')) {
+            return;
+        }
+
+        // USB browsing and playback do not need the server
+        if (currentPath === '/usb' || currentPath.startsWith('/usb?') || currentPath.startsWith('/usb/')) {
+            log.info(`[OfflineCheck] Server offline detected (${source}) while on USB storage; staying put`);
             return;
         }
 
@@ -1961,7 +1992,7 @@ class App {
                     const savedReload = storage.getItem('pref:reloadOnResume');
                     const reloadOnResume = savedReload !== null ? savedReload === 'true' : isTv;
 
-                    if (reloadOnResume && !currentPath.startsWith('/player')) {
+                    if (reloadOnResume && !currentPath.startsWith('/player') && !currentPath.startsWith('/usb/play')) {
                         log.info(`Reloading active route on resume per performance preference (platform TV: ${isTv})`);
                         router.reload();
                     }
@@ -2495,6 +2526,8 @@ class App {
         router.register('/slideshow/:photoId', SlideshowPage);
         router.register('/player/:id/:resume', PlayerPage); // Video player page (async chunk)
         router.register('/emulator/:id', EmulatorPage); // JellyEmu game player page
+        router.register('/usb', UsbBrowserPage); // Tizen USB drive browser (no server needed)
+        router.register('/usb/play', UsbPlayerPage); // Local file playback from USB
 
         // Season redirect (for backward compatibility or deep links)
         router.register('/series/:id/season/:seasonId', {
