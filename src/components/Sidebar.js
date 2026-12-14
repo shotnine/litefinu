@@ -135,6 +135,17 @@ class Sidebar extends Component {
                         <span class="item-text" data-i18n="LiveTV">Live TV</span>
                     </button>
 
+                    ${
+                        platformInfo.isTizen
+                            ? `<button class="sidebar-item" id="sidebar-usb" tabindex="0" data-path="/usb">
+                        <div class="item-icon">
+                            ${sidebarIcons.usb}
+                        </div>
+                        <span class="item-text" data-i18n="UsbStorage">USB</span>
+                    </button>`
+                            : ''
+                    }
+
                     <!-- Modern Libraries Accordion Toggle (Collections / Books Icon) -->
                     <button class="sidebar-item" id="sidebar-libraries" tabindex="0">
                         <div class="item-icon">

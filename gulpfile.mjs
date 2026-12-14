@@ -198,7 +198,7 @@ function copySignatures(buildDir) {
  *   • Optionally <tizen:setting ... /> — if stripSetting is true, removes setting tag
  *     which causes installation errors on certain legacy hardware.
  *   • Optionally appId — rewrites the <tizen:application id="..."> attribute (e.g.
- *     'LitefinApp.litefin' for Ultra-Legacy No-Service builds).
+ *     'LiteFinUsb.litefinu' for Ultra-Legacy No-Service builds).
  *
  * We edit the COPY inside buildDir — the root config.xml is never touched,
  * so concurrent build tasks targeting other variants are unaffected.
@@ -232,7 +232,7 @@ function stripServiceFromConfig(buildDir, stripSetting = false, appId = null) {
         xml = xml.replace(/<tizen:setting[\s\S]*?(?:\/>|<\/tizen:setting>)\s*/g, '');
     }
 
-    // Optionally rewrite application id (e.g. 'LitefinApp.litefin' for Ultra-Legacy No-Service builds)
+    // Optionally rewrite application id (e.g. 'LiteFinUsb.litefinu' for Ultra-Legacy No-Service builds)
     if (appId) {
         xml = xml.replace(/(<tizen:application[^>]*\bid=")[^"]*(")/, `$1${appId}$2`);
     }
@@ -406,7 +406,7 @@ async function createIpk(buildDir, outputDir, finalName, includeServices = true)
 async function packageModern() {
     // Targeting modern TVs with native support and zero transpilation overhead
     const buildDir = 'dist/modern';
-    const wgtName = `Litefin-${version}-Tizen-Modern.wgt`; // No transpilation
+    const wgtName = `LiteFinU-${version}-Tizen-Modern.wgt`; // No transpilation
 
     copySignatures(buildDir);
     console.info(`Creating ${wgtName}...`);
@@ -415,7 +415,7 @@ async function packageModern() {
 
 async function packageNormal() {
     const buildDir = 'dist/normal';
-    const wgtName = `Litefin-${version}-Tizen-Normal.wgt`; // Default Tizen Normal build
+    const wgtName = `LiteFinU-${version}-Tizen-Normal.wgt`; // Default Tizen Normal build
 
     copySignatures(buildDir);
     console.info(`Creating ${wgtName}...`);
@@ -426,7 +426,7 @@ async function packageNormal() {
 async function packageNormalOblong() {
     const buildDir = 'dist/normal-oblong';
     // Use normal-oblong naming suffix for the Tizen wgt package file
-    const wgtName = `Litefin-${version}-Tizen-Normal-Oblong.wgt`;
+    const wgtName = `LiteFinU-${version}-Tizen-Normal-Oblong.wgt`;
 
     // Copy digital signature files
     copySignatures(buildDir);
@@ -437,7 +437,7 @@ async function packageNormalOblong() {
 
 async function packageTest() {
     const buildDir = 'dist/normal';
-    const wgtName = `Litefin-Tizen-Test.wgt`; // test output
+    const wgtName = `LiteFinU-Tizen-Test.wgt`; // test output
 
     copySignatures(buildDir);
     console.info(`Creating ${wgtName}...`);
@@ -447,7 +447,7 @@ async function packageTest() {
 async function packageDebug() {
     // Debug build ships with source maps — use only for on-device debugging
     const buildDir = 'dist/debug';
-    const wgtName = `Litefin-${version}-Tizen-Debug.wgt`;
+    const wgtName = `LiteFinU-${version}-Tizen-Debug.wgt`;
 
     copySignatures(buildDir);
     console.info(`Creating ${wgtName}...`);
@@ -498,7 +498,7 @@ async function packageWebosUltraLegacyNoService() {
 
 async function packageLegacy() {
     const buildDir = 'dist/legacy';
-    const wgtName = `Litefin-${version}-Tizen-Legacy.wgt`;
+    const wgtName = `LiteFinU-${version}-Tizen-Legacy.wgt`;
 
     copySignatures(buildDir);
     console.info(`Creating ${wgtName}...`);
@@ -507,7 +507,7 @@ async function packageLegacy() {
 
 async function packageUltraLegacy() {
     const buildDir = 'dist/ultra-legacy';
-    const wgtName = `Litefin-${version}-Tizen-Ultra-Legacy.wgt`;
+    const wgtName = `LiteFinU-${version}-Tizen-Ultra-Legacy.wgt`;
 
     copySignatures(buildDir);
     console.info(`Creating ${wgtName}...`);
@@ -517,7 +517,7 @@ async function packageUltraLegacy() {
 async function packageUltraLegacyNoService() {
     const buildDir = 'dist/ultra-legacy';
     const stagingDir = `${buildDir}-no-service-staging`;
-    const wgtName = `Litefin-${version}-Tizen-Ultra-Legacy-NoService.wgt`;
+    const wgtName = `LiteFinU-${version}-Tizen-Ultra-Legacy-NoService.wgt`;
 
     /*
      * Stage a dedicated copy so modifying config.xml for No-Service does NOT
@@ -531,9 +531,9 @@ async function packageUltraLegacyNoService() {
      * Ultra-legacy No Service targets Tizen / WebOS hardware without background service support
      * or where service/metadata/settings tags cause installation failures.
      * Strips <tizen:service>, use.preview metadata, preview privilege, and <tizen:setting> from config.xml,
-     * and sets application id to 'LitefinApp.litefin' (lowercase) specifically for the UL no-service Tizen build.
+     * and sets application id to 'LiteFinUsb.litefinu' (lowercase) specifically for the UL no-service Tizen build.
      */
-    await stripServiceFromConfig(stagingDir, /* stripSetting */ true, 'LitefinApp.litefin');
+    await stripServiceFromConfig(stagingDir, /* stripSetting */ true, 'LiteFinUsb.litefinu');
 
     copySignatures(stagingDir);
     console.info(`Creating ${wgtName}...`);
