@@ -102,6 +102,8 @@ export function uriToPath(uri) {
 class UsbStorage {
     constructor() {
         this._listenerId = null;
+        /** Raw storages from the last listStorages() call, shown when no drive is found. */
+        this.lastStorages = [];
     }
 
     /**
@@ -136,10 +138,16 @@ class UsbStorage {
                     (storages) => {
                         const drives = [];
                         let usbIndex = 0;
-                        for (let i = 0; i < storages.length; i++) {
+                        this.lastStorages = [];
+                        for (let i = 0; i < (storages || []).length; i++) {
                             const s = storages[i];
-                            if (!s || s.type !== 'EXTERNAL') continue;
-                            if (s.state && s.state !== 'MOUNTED') continue;
+                            if (!s) continue;
+                            this.lastStorages.push({
+                                label: String(s.label),
+                                type: String(s.type),
+                                state: String(s.state)
+                            });
+                            if (!isRemovableStorage(s)) continue;
                             usbIndex++;
                             drives.push({ label: s.label, name: this._driveName(s.label, usbIndex) });
                         }
@@ -277,10 +285,29 @@ class UsbStorage {
      * @private
      */
     _driveName(label, index) {
-        const match = /^removable_?(.*)$/i.exec(label || '');
+        const match = /^removable[_/]?(.*)$/i.exec(label || '');
         const suffix = match && match[1] ? ` (${match[1]})` : '';
         return `USB ${index}${suffix}`;
     }
+}
+
+/**
+ * Whether a storage from listStorages() is a USB drive.
+ *
+ * Samsung firmwares disagree on the details: the type is usually
+ * "EXTERNAL" but not always, labels look like "removable_sda1" or
+ * "removable/usb1", and some report a plugged-in drive with a state other
+ * than "MOUNTED". Accept anything that looks removable unless the TV says
+ * outright that it is gone or unusable.
+ * @param {{label: string, type: string, state: string}} s
+ * @returns {boolean}
+ */
+export function isRemovableStorage(s) {
+    const type = String(s.type || '');
+    const label = String(s.label || '');
+    const state = String(s.state || '').toUpperCase();
+    if (state === 'REMOVED' || state === 'UNMOUNTABLE') return false;
+    return /external|removable|mmc|usb/i.test(type) || /removable|usb/i.test(label);
 }
 
 /**

@@ -28,6 +28,7 @@ import { usbStorage } from '../tizen/UsbStorage.js';
 const log = logger.create('UsbBrowserPage');
 
 const SECTION = 'usb-list';
+const RESCAN_MS = 3000;
 
 const ICONS = {
     drive: '<svg width="40" height="40" viewBox="0 0 24 24"><path fill="currentColor" d="M8 2h8v6h1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h1zm2 2v4h4V4zm-2 6v10h8V10z"/></svg>',
@@ -62,6 +63,8 @@ class UsbBrowserPage extends Page {
         this._entries = [];
         this._restoreName = null;
         this._loadToken = 0;
+        this._rescanTimer = null;
+        this._destroyed = false;
         this._onListClick = this._onListClick.bind(this);
         this._onStorageChange = this._onStorageChange.bind(this);
     }
@@ -105,6 +108,8 @@ class UsbBrowserPage extends Page {
     }
 
     destroy() {
+        this._destroyed = true;
+        clearTimeout(this._rescanTimer);
         this._loadToken++;
         usbStorage.unwatch();
         const list = this.$('#usb-list');
@@ -116,9 +121,13 @@ class UsbBrowserPage extends Page {
     // Loading
     // ========================================================================
 
-    async _load() {
+    /**
+     * @param {boolean} [silent=false] - Background re-check: no spinner, and
+     *   the page is left untouched unless a drive has appeared
+     */
+    async _load(silent = false) {
         const token = ++this._loadToken;
-        this.setLoading(true);
+        if (!silent) this.setLoading(true);
         try {
             let entries;
             if (!usbStorage.isSupported()) {
@@ -138,10 +147,11 @@ class UsbBrowserPage extends Page {
                 }));
             }
             if (token !== this._loadToken) return;
+            if (silent && (!entries || entries.length === 0)) return;
             this._entries = entries || [];
             this._renderList(entries === null ? i18n.t('UsbNotSupported') : null);
         } catch (err) {
-            if (token !== this._loadToken) return;
+            if (token !== this._loadToken || silent) return;
             log.error('Failed to list USB folder', this._dir, err);
             this._entries = [];
             this._renderList(i18n.t('UsbReadError'));
@@ -149,8 +159,19 @@ class UsbBrowserPage extends Page {
             if (token === this._loadToken) {
                 this.setLoading(false);
                 this.markReady();
+                this._scheduleRescan();
             }
         }
+    }
+
+    /**
+     * Some firmwares never fire the storage-change event for a drive plugged
+     * in while the app is open, so re-check while the drive list is empty.
+     */
+    _scheduleRescan() {
+        clearTimeout(this._rescanTimer);
+        if (this._dir || this._entries.length > 0 || this._destroyed) return;
+        this._rescanTimer = setTimeout(() => this._load(true), RESCAN_MS);
     }
 
     _onStorageChange() {
@@ -193,8 +214,14 @@ class UsbBrowserPage extends Page {
         }
         list.innerHTML = html;
 
-        const message =
+        let message =
             errorMessage || (this._entries.length === 0 ? i18n.t(this._dir ? 'UsbFolderEmpty' : 'UsbNoDrives') : '');
+        // No drive found: list what the TV reported, so a firmware that names
+        // its USB storage differently can be diagnosed from a photo of the screen
+        if (!this._dir && this._entries.length === 0 && usbStorage.lastStorages.length) {
+            message +=
+                '\n\n' + usbStorage.lastStorages.map((s) => `${s.label}  ·  ${s.type}  ·  ${s.state}`).join('\n');
+        }
         empty.textContent = message;
         empty.classList.toggle('hidden', !message);
 

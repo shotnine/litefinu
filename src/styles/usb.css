@@ -104,6 +104,7 @@
 }
 
 .usb-empty {
+    white-space: pre-line;
     font-size: 1.5rem;
     color: var(--jf-text-secondary);
     padding: 40px 4px;

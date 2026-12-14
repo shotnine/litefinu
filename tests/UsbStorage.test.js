@@ -54,7 +54,7 @@ globalThis.tizen = {
     }
 };
 
-const { usbStorage, compareNatural, getMediaKind, uriToPath, stripExtension } =
+const { usbStorage, compareNatural, getMediaKind, uriToPath, stripExtension, isRemovableStorage } =
     await import('../src/tizen/UsbStorage.js');
 
 test('lists only mounted external drives with friendly names', async () => {
@@ -86,4 +86,13 @@ test('helpers', () => {
     assert.equal(uriToPath('file:///opt/media/USBDriveA1/My%20Movie.mkv'), '/opt/media/USBDriveA1/My Movie.mkv');
     assert.ok(compareNatural('Ep 9', 'Ep 10') < 0);
     assert.ok(compareNatural('b', 'A') > 0);
+});
+
+test('recognises removable storage across firmware variants', () => {
+    assert.ok(isRemovableStorage({ label: 'removable_sda1', type: 'EXTERNAL', state: 'MOUNTED' }));
+    assert.ok(isRemovableStorage({ label: 'removable/usb1', type: 'EXTERNAL', state: 'UNMOUNTED' }));
+    assert.ok(isRemovableStorage({ label: 'removable_sdb1', type: 'INTERNAL', state: 'MOUNTED' }));
+    assert.ok(!isRemovableStorage({ label: 'removable_sdc1', type: 'EXTERNAL', state: 'REMOVED' }));
+    assert.ok(!isRemovableStorage({ label: 'internal0', type: 'INTERNAL', state: 'MOUNTED' }));
+    assert.ok(!isRemovableStorage({ label: 'wgt-package', type: 'INTERNAL', state: 'MOUNTED' }));
 });
