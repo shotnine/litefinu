@@ -224,7 +224,8 @@ class UsbPlayerPage extends Page {
         document.body.classList.remove('player-active');
         document.documentElement.classList.remove('player-active');
         try {
-            tizenAdapter.resetCompositorLayer();
+            // Present from Litefin 2.12; older bases simply skip the compositor reset
+            if (typeof tizenAdapter.resetCompositorLayer === 'function') tizenAdapter.resetCompositorLayer();
         } catch (_) {
             // Not on Tizen
         }
