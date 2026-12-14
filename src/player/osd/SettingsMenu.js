@@ -83,7 +83,7 @@ export default class SettingsMenu extends BaseMenu {
             { id: 'subtitleOffset', label: i18n.t('SubtitleOffset'), key: 'SubtitleOffset', icon: osdIcons.sync },
             { id: 'subtitleAppearance', label: i18n.t('SubtitleAppearance'), key: 'SubtitleAppearance', icon: osdIcons.palette },
             { id: 'playbackInfo', label: i18n.t('PlaybackData'), key: 'PlaybackData', icon: osdIcons.info }
-        ];
+        ].filter(opt => !(this.osd.hiddenSettings || []).includes(opt.id));
 
         const optionsHtml = options.map((opt, i) => `
             <button class="track-option track-item" data-id="${opt.id}" data-menu-index="${i}">

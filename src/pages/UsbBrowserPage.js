@@ -133,7 +133,8 @@ class UsbBrowserPage extends Page {
             if (!usbStorage.isSupported()) {
                 entries = null;
             } else if (this._dir) {
-                entries = await usbStorage.listDirectory(this._dir);
+                // Subtitle files are picked up by the player next to their video
+                entries = (await usbStorage.listDirectory(this._dir)).filter((e) => e.kind !== 'subtitle');
             } else {
                 const drives = await usbStorage.listDrives();
                 entries = drives.map((d) => ({
