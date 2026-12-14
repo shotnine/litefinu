@@ -130,7 +130,7 @@ test('PlaybackSpeedMenu: remembers speed on selection unless SyncPlay is active'
 
     const menu = new PlaybackSpeedMenu(mockOsd);
     const idx15 = menu.options.findIndex((o) => o.id === 1.5);
-    const idx125 = menu.options.findIndex((o) => o.id === 1.25);
+    const idx12 = menu.options.findIndex((o) => o.id === 1.2);
 
     // Normal playback saves picked speed
     menu.focusIndex = idx15;
@@ -139,8 +139,8 @@ test('PlaybackSpeedMenu: remembers speed on selection unless SyncPlay is active'
 
     // SyncPlay active: still applies to player, but does not overwrite remembered speed
     syncPlayManager._isEnabled = true;
-    menu.focusIndex = idx125;
+    menu.focusIndex = idx12;
     menu.handleEnter();
-    assert.deepEqual(appliedSpeeds, [1.5, 1.25]);
+    assert.deepEqual(appliedSpeeds, [1.5, 1.2]);
     assert.equal(PlayerSettings.getRememberedSpeed(item, 'user-1'), 1.5);
 });

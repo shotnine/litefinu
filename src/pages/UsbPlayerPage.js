@@ -3,7 +3,7 @@
  * Litefin Tizen - USB Player Page
  * ============================================================================
  * Plays a video or audio file from a USB drive with Samsung's native AVPlay
- * engine (UsbAvPlayer), under the same player OSD as server playback
+ * engine, or HTML5 <video> for speeds AVPlay cannot do (UsbPlayer), under the same player OSD as server playback
  * (UsbOSDController): seek bar, skip buttons, audio and subtitle menus,
  * aspect ratio, speed, subtitle offset and appearance, plus Rotate.
  *
@@ -36,7 +36,7 @@ import FontLoader from '../utils/FontLoader.js';
 import { sanitizeSubtitleText } from '../utils/Utils.js';
 import { tizenAdapter } from '../tizen/TizenAdapter.js';
 import { usbStorage, uriToPath, stripExtension } from '../tizen/UsbStorage.js';
-import { UsbAvPlayer } from '../tizen/UsbAvPlayer.js';
+import { UsbPlayer } from '../tizen/UsbPlayer.js';
 import UsbOSDController from '../player/osd/UsbOSDController.js';
 
 const log = logger.create('UsbPlayerPage');
@@ -123,7 +123,7 @@ class UsbPlayerPage extends Page {
         document.documentElement.classList.add('player-active');
         document.addEventListener('visibilitychange', this._onVisibilityChange);
 
-        this._player = new UsbAvPlayer();
+        this._player = new UsbPlayer();
         if (!this._player.isSupported()) {
             this._fail(i18n.t('UsbNotSupported'));
             return;
@@ -227,6 +227,13 @@ class UsbPlayerPage extends Page {
             else this._exit();
         });
         player.on('error', () => this._fail(i18n.t('UsbPlaybackError')));
+        player.on('enginechange', ({ engine, reason }) => {
+            const key = reason === 'fallback' ? 'UsbEngineFallback'
+                : reason === 'switchfailed' ? 'UsbEngineSwitchFailed'
+                    : engine === 'html5' ? 'UsbEngineHtml5' : 'UsbEngineAvplay';
+            toast.show(i18n.t(key), 3000);
+            if (this._osd) this._osd.syncTracks();
+        });
     }
 
     /**
@@ -300,6 +307,7 @@ class UsbPlayerPage extends Page {
                 uri: entry.uri,
                 subtitlePath: sidecar ? uriToPath(sidecar.uri) : null,
                 subtitleName: sidecar ? sidecar.name : null,
+                subtitleEntryPath: sidecar ? sidecar.path : null,
                 isVideo: !this._isAudio,
                 startMs: resumeMs,
                 rotation: this._loadRotation(entry)
@@ -314,7 +322,7 @@ class UsbPlayerPage extends Page {
             .catch((err) => {
                 if (token !== this._loadToken || this._destroyed) return;
                 this._isSwitching = false;
-                log.warn('AVPlay could not play file', err && (err.name || err.message));
+                log.warn('Could not play file', err && (err.name || err.message));
                 this._fail(i18n.t('UsbPlaybackError'));
             });
     }

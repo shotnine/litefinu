@@ -335,3 +335,51 @@ export function compareNatural(a, b) {
 }
 
 export const usbStorage = new UsbStorage();
+
+/**
+ * Read a small text file (a subtitle) from a USB drive.
+ * Tries tizen.filesystem with the virtual path, then an XHR on the file:// URI.
+ * @param {string} [virtualPath] - e.g. "removable_sda1/Movies/Movie.srt"
+ * @param {string} [uri] - file:// URI of the same file
+ * @returns {Promise<string>}
+ */
+export function readUsbText(virtualPath, uri) {
+    const viaTizen = () =>
+        new Promise((resolve, reject) => {
+            if (!virtualPath || typeof tizen === 'undefined' || !tizen.filesystem) {
+                reject(new Error('No filesystem API'));
+                return;
+            }
+            try {
+                tizen.filesystem.resolve(
+                    virtualPath,
+                    (file) =>
+                        file.readAsText(
+                            (text) => resolve(text),
+                            (err) => reject(new Error((err && err.message) || 'readAsText failed')),
+                            'UTF-8'
+                        ),
+                    (err) => reject(new Error((err && err.message) || 'resolve failed')),
+                    'r'
+                );
+            } catch (err) {
+                reject(err instanceof Error ? err : new Error(String(err)));
+            }
+        });
+    const viaXhr = () =>
+        new Promise((resolve, reject) => {
+            if (!uri) {
+                reject(new Error('No URI'));
+                return;
+            }
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', uri, true);
+            xhr.onload = () => (xhr.responseText ? resolve(xhr.responseText) : reject(new Error('Empty file')));
+            xhr.onerror = () => reject(new Error('XHR failed'));
+            xhr.send();
+        });
+    return viaTizen().catch((err) => {
+        log.warn('readAsText failed, trying XHR', err && err.message);
+        return viaXhr();
+    });
+}

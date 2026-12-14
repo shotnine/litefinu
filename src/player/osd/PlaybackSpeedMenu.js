@@ -33,16 +33,16 @@ export default class PlaybackSpeedMenu extends BaseMenu {
          * ====================================================================
          * Covers all player backend capabilities across platforms:
          * - 0.25x (ultra-slow)
-         * - 0.5x, 0.75x
-         * - 1.0x (standard / normal rate)
-         * - 1.25x, 1.5x, 1.75x, 2.0x (smooth audio acceleration)
+         * - 0.5x to 2.0x in 0.1x steps (1.0x is the normal rate)
          * - 2.5x, 3.0x, 3.5x, 4.0x (high-speed scrubbing)
          * - 8.0x (hardware trickplay fast-forward)
          * ====================================================================
          */
-        this.availableSpeeds = [
-            0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 8
-        ];
+        // 0.5x to 2.0x in 0.1x steps (i / 10 gives exact 1.1 etc., unlike adding 0.1 repeatedly),
+        // with the old slow and fast rates kept at the ends
+        const fineSpeeds = [];
+        for (let i = 5; i <= 20; i++) fineSpeeds.push(i / 10);
+        this.availableSpeeds = [0.25, ...fineSpeeds, 2.5, 3, 3.5, 4, 8];
 
         // Initialize options annotated with initial support flags
         this._refreshOptions();

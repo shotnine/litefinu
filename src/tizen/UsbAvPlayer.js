@@ -694,6 +694,7 @@ export class UsbAvPlayer {
     }
 
     setPlaybackSpeed(speed) {
+        // Other rates are played by UsbHtmlPlayer (UsbPlayer switches engines)
         if (!this.isPlaybackSpeedSupported(speed) || !this._started) return;
         try {
             this._avplay.setSpeed(speed);
