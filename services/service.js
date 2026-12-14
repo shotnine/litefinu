@@ -861,8 +861,8 @@ if (!isWebOS) {
     function sendSmartHubAck(status) {
         try {
             var pkgId  = getTizenPkgId();
-            /* Application ID format: packageId + '.Litefin' (matches config.xml) */
-            var appId  = pkgId + '.Litefin';
+            /* Application ID format: packageId + '.LiteFinU' (matches config.xml) */
+            var appId  = pkgId + '.LiteFinU';
             var port   = tizen.messageport.requestRemoteMessagePort(appId, 'SmartHubAck');
             port.sendMessage([{ key: 'status', value: status }]);
             console.log('[Litefin Service] SmartHub ACK sent: ' + status);
