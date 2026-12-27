@@ -1,0 +1,177 @@
+name: LiteFinU release
+
+# When MoazSalem/litefin publishes a full release, build the same version of LiteFinU
+# (Litefin + the changes on main), test it and publish it here as litefinu-vX.Y.Z.
+# shotnine/tizen-apps lists new releases within a day.
+
+on:
+  schedule:
+    - cron: '37 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Litefin release to build, e.g. v2.13.0 (empty: the latest)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: litefinu-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'shotnine/litefinu'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      build: ${{ steps.find.outputs.new == 'true' && steps.failed.outputs.cache-hit != 'true' }}
+      attempt: ${{ steps.find.outputs.attempt }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          tag=${TAG:-$(gh api repos/MoazSalem/litefin/releases/latest --jq .tag_name)}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected release tag: $tag"; exit 1; }
+          have=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "litefinu-$tag" <<<"$have"; then new=false; else new=true; fi
+          echo "Latest Litefin: $tag, new here: $new"
+          {
+            echo "tag=$tag"
+            echo "new=$new"
+            echo "attempt=failed-$tag-$GITHUB_SHA-$(date -u +%F)"
+          } >> "$GITHUB_OUTPUT"
+
+      # After a failure, wait for a change on main or the next day (so at most one email a day)
+      - id: failed
+        if: steps.find.outputs.new == 'true' && github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: .failed
+          key: ${{ steps.find.outputs.attempt }}
+          lookup-only: true
+
+  # Runs upstream's code, so it gets no write access
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tree: ${{ steps.merge.outputs.tree }}
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - id: merge
+        name: Merge the Litefin release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/litefinu/merge-upstream.sh "$TAG"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci || npm install
+
+      - name: Build
+        run: npm run package:tizen-legacy
+
+      - name: Check the package
+        run: |
+          file="LiteFinU-${TAG#v}-Tizen-Legacy.wgt"
+          unzip -tq "$file"
+          unzip -p "$file" config.xml > "$RUNNER_TEMP/config.xml"
+          grep -F "version=\"${TAG#v}\" viewmodes" "$RUNNER_TEMP/config.xml"
+          grep -F 'id="LiteFinUsb.LiteFinU" package="LiteFinUsb"' "$RUNNER_TEMP/config.xml"
+
+      - name: Play a file from a pretend USB drive
+        run: |
+          mkdir "$RUNNER_TEMP/app"
+          unzip -q "LiteFinU-${TAG#v}-Tizen-Legacy.wgt" -d "$RUNNER_TEMP/app"
+          node scripts/litefinu/smoke.mjs "$RUNNER_TEMP/app" || node scripts/litefinu/smoke.mjs "$RUNNER_TEMP/app"
+
+      - name: Run the tests, here and in stock Litefin
+        run: |
+          stock="$RUNNER_TEMP/stock"
+          git worktree add --quiet --detach "$stock" "refs/upstream/$TAG"
+          cp -a node_modules "$stock/"
+          JOBS=2 scripts/litefinu/run-tests.sh "$stock" "$RUNNER_TEMP/stock.txt" &
+          JOBS=2 scripts/litefinu/run-tests.sh . "$RUNNER_TEMP/ours.txt"
+          wait $!
+          scripts/litefinu/compare-tests.sh "$RUNNER_TEMP/stock.txt" "$RUNNER_TEMP/ours.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wgt
+          path: LiteFinU-*-Tizen-Legacy.wgt
+          if-no-files-found: error
+
+      - name: Note the failure
+        if: failure()
+        run: |
+          touch .failed
+          echo "Litefin $TAG was not released as LiteFinU. If it is a merge conflict: merge $TAG into main by hand and push; the next run picks it up." >> "$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        uses: actions/cache/save@v4
+        with:
+          path: .failed
+          key: ${{ needs.check.outputs.attempt }}
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: wgt
+          path: ${{ runner.temp }}/wgt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ needs.build.outputs.tree }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/litefinu/merge-upstream.sh "$TAG"
+          # The source being tagged must be exactly what was built
+          [ "$(git rev-parse 'HEAD^{tree}')" = "$TREE" ]
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          [Litefin ${TAG#v}](https://github.com/MoazSalem/litefin/releases/tag/$TAG) by Moaz Salem (MPL-2.0), with USB drive playback on Samsung Tizen TVs. Installs next to stock Litefin (app id LiteFinUsb.LiteFinU).
+
+          - Browse a USB drive and play video and audio files with the Litefin player controls.
+          - Playback speed in 0.1x steps.
+
+          Built and tested automatically. Not tried on a TV before release.
+          EOF
+          git push origin "HEAD:refs/tags/litefinu-$TAG"
+          gh release create "litefinu-$TAG" "$RUNNER_TEMP"/wgt/*.wgt --verify-tag --prerelease \
+            --title "LiteFinU ${TAG#v} (beta)" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # GitHub switches off scheduled runs after 60 days without activity in a repository
+  keepalive:
+    if: github.event_name == 'schedule' && github.repository == 'shotnine/litefinu'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/litefinu.yml/enable"
