@@ -12,6 +12,10 @@ on:
       tag:
         description: "Litefin release to build, e.g. v2.13.0 (empty: the latest)"
         required: false
+      revision:
+        description: "For a LiteFinU fix on the same Litefin: 1, 2, 3..."
+        required: false
+        default: '0'
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.find.outputs.tag }}
+      release: ${{ steps.find.outputs.release }}
       build: ${{ steps.find.outputs.new == 'true' && steps.failed.outputs.cache-hit != 'true' }}
       attempt: ${{ steps.find.outputs.attempt }}
     steps:
@@ -33,14 +38,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          REVISION: ${{ inputs.revision || '0' }}
         run: |
           tag=${TAG:-$(gh api repos/MoazSalem/litefin/releases/latest --jq .tag_name)}
           [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected release tag: $tag"; exit 1; }
+          [[ $REVISION =~ ^[0-9]{1,2}$ ]] || { echo "::error::Unexpected revision: $REVISION"; exit 1; }
+          release="litefinu-$tag"
+          [ "$REVISION" = 0 ] || release+="-r$REVISION"
           have=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
-          if grep -qxF "litefinu-$tag" <<<"$have"; then new=false; else new=true; fi
+          if grep -qxF "$release" <<<"$have"; then new=false; else new=true; fi
           echo "Latest Litefin: $tag, new here: $new"
           {
             echo "tag=$tag"
+            echo "release=$release"
             echo "new=$new"
             echo "attempt=failed-$tag-$GITHUB_SHA-$(date -u +%F)"
           } >> "$GITHUB_OUTPUT"
@@ -62,8 +72,10 @@ jobs:
     timeout-minutes: 30
     outputs:
       tree: ${{ steps.merge.outputs.tree }}
+      version: ${{ steps.merge.outputs.version }}
     env:
       TAG: ${{ needs.check.outputs.tag }}
+      REVISION: ${{ inputs.revision || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,8 +91,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          scripts/litefinu/merge-upstream.sh "$TAG"
+          scripts/litefinu/merge-upstream.sh "$TAG" "$REVISION"
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - run: npm ci || npm install
 
@@ -89,16 +104,16 @@ jobs:
 
       - name: Check the package
         run: |
-          file="LiteFinU-${TAG#v}-Tizen-Legacy.wgt"
+          file="LiteFinU-${VERSION}-Tizen-Legacy.wgt"
           unzip -tq "$file"
           unzip -p "$file" config.xml > "$RUNNER_TEMP/config.xml"
-          grep -F "version=\"${TAG#v}\" viewmodes" "$RUNNER_TEMP/config.xml"
+          grep -F "version=\"$VERSION\" viewmodes" "$RUNNER_TEMP/config.xml"
           grep -F 'id="LiteFinUsb.LiteFinU" package="LiteFinUsb"' "$RUNNER_TEMP/config.xml"
 
       - name: Play a file from a pretend USB drive
         run: |
           mkdir "$RUNNER_TEMP/app"
-          unzip -q "LiteFinU-${TAG#v}-Tizen-Legacy.wgt" -d "$RUNNER_TEMP/app"
+          unzip -q "LiteFinU-${VERSION}-Tizen-Legacy.wgt" -d "$RUNNER_TEMP/app"
           node scripts/litefinu/smoke.mjs "$RUNNER_TEMP/app" || node scripts/litefinu/smoke.mjs "$RUNNER_TEMP/app"
 
       - name: Run the tests, here and in stock Litefin
@@ -135,6 +150,9 @@ jobs:
       contents: write
     env:
       TAG: ${{ needs.check.outputs.tag }}
+      RELEASE: ${{ needs.check.outputs.release }}
+      VERSION: ${{ needs.build.outputs.version }}
+      REVISION: ${{ inputs.revision || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -150,7 +168,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          scripts/litefinu/merge-upstream.sh "$TAG"
+          scripts/litefinu/merge-upstream.sh "$TAG" "$REVISION"
           # The source being tagged must be exactly what was built
           [ "$(git rev-parse 'HEAD^{tree}')" = "$TREE" ]
           cat > "$RUNNER_TEMP/notes.md" <<EOF
@@ -158,12 +176,13 @@ jobs:
 
           - Browse a USB drive and play video and audio files with the Litefin player controls.
           - Playback speed in 0.1x steps.
+          - Vertical videos are sized by the app. If one lies on its side, press Rotate, left of Settings in the player.
 
           Built and tested automatically. Not tried on a TV before release.
           EOF
-          git push origin "HEAD:refs/tags/litefinu-$TAG"
-          gh release create "litefinu-$TAG" "$RUNNER_TEMP"/wgt/*.wgt --verify-tag --prerelease \
-            --title "LiteFinU ${TAG#v} (beta)" --notes-file "$RUNNER_TEMP/notes.md"
+          git push origin "HEAD:refs/tags/$RELEASE"
+          gh release create "$RELEASE" "$RUNNER_TEMP"/wgt/*.wgt --verify-tag --prerelease \
+            --title "LiteFinU $VERSION (beta)" --notes-file "$RUNNER_TEMP/notes.md"
 
   # GitHub switches off scheduled runs after 60 days without activity in a repository
   keepalive:
