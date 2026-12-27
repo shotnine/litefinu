@@ -71,7 +71,7 @@ export default class TrackMenu extends BaseMenu {
         if (!this.$el) {
             this.$el = document.createElement('div');
             this.$el.className = 'track-menu-overlay';
-            document.body.appendChild(this.$el);
+            this.mountMenuOverlay();
 
             this.$el.addEventListener('click', (e) => {
                 if (e.target === this.$el) {
@@ -146,7 +146,8 @@ export default class TrackMenu extends BaseMenu {
         const trackListIndex = tracks.findIndex(t => t.Index === currentIndex);
         // Header items preceding track list: Secondary Subtitles (mode switch) and Download Subtitles
         // Secondary subtitles and subtitle download need a server; local playback turns them off
-        const subtitleExtras = this.type === 'subtitles' && this.osd.subtitleExtrasEnabled !== false;
+        const subtitleExtras = this.type === 'subtitles' && !player.localPlayback &&
+            this.osd.subtitleExtrasEnabled !== false;
         const headerOffset = subtitleExtras ? 2 : 0;
         
         // Default to 'Off' (0 + offset) if not found for subtitles, or first item (0) for audio
@@ -216,7 +217,10 @@ export default class TrackMenu extends BaseMenu {
                     (isDts && PlayerSettings.get('enableDts') === 'enable')
                 );
 
-                if (isWebOSPassthrough) {
+                if (player.backendType === 'starfish' && (isDts || isTrueHd)) {
+                    isUnsupported = false;
+                    metadataHtml += '<span class="track-badge">AC3 (TV)</span>';
+                } else if (isWebOSPassthrough) {
                     isUnsupported = false;
                     const badgeText = (i18n.t('Passthrough') || 'PASSTHROUGH').toUpperCase();
                     metadataHtml += `<span class="track-badge">${badgeText}</span>`;
@@ -229,7 +233,7 @@ export default class TrackMenu extends BaseMenu {
                 <button class="track-option track-item ${isSelected ? 'selected' : ''} ${isUnsupported ? 'track-unsupported' : ''}" data-index="${track.Index}" data-menu-index="${i}">
                     <span class="track-option-check"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></span>
                     <span class="track-option-label">
-                        <span class="track-label-text">${label}</span>
+                        <span class="track-label-text">${player.localPlayback ? '' : label}</span>
                         ${metadataHtml}
                     </span>
                 </button>
@@ -260,7 +264,13 @@ export default class TrackMenu extends BaseMenu {
             </div>
         `;
 
-        this.$el.querySelectorAll('.track-item').forEach(btn => {
+        this.$el.querySelectorAll('.track-item').forEach((btn, i) => {
+            // Titles from removable media must not become executable HTML.
+            if (player.localPlayback) {
+                const track = tracks[i];
+                btn.querySelector('.track-label-text').textContent =
+                    track.DisplayTitle || track.Title || track.Language || i18n.t('TrackIndex', [track.Index]);
+            }
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 /*

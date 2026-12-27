@@ -16,6 +16,7 @@ import { storage } from './StorageService.js';
 import { logger } from './Logger.js';
 import { layoutManager } from '../ui/LayoutManager.js';
 import { platformInfo } from './PlatformInfo.js';
+import { hasIntegratedStarfish } from '../webos/StarfishAvailability.js';
 
 const log = logger.create('SidebarLayoutManager');
 
@@ -339,8 +340,12 @@ class SidebarLayoutManager {
     getStaticItems() {
         const isModern = !layoutManager.isClassicSidebarLayout();
         const items = isModern ? MODERN_STATIC_ITEMS : CLASSIC_STATIC_ITEMS;
-        // USB drive browsing relies on the Tizen filesystem API
-        return platformInfo.isTizen ? items : items.filter((item) => item.id !== 'usb');
+        // LiteFinU: the static 'usb' item is the Tizen drive browser
+        if (platformInfo.isTizen) return items;
+        const others = items.filter((item) => item.id !== 'usb');
+        if (!platformInfo.isWebOS || !hasIntegratedStarfish()) return others;
+        others.splice(others.findIndex(item => item.id === 'settings'), 0, { id: 'usb', label: 'USB' });
+        return others;
     }
 }
 
