@@ -19,7 +19,7 @@
 
 import { logger } from '../utils/Logger.js';
 import { i18n } from '../utils/i18n.js';
-import { fitRect, isSideways, readUsbVideoShape, verticalAspect } from './VideoShape.js';
+import { fitRect, isSideways, readUsbVideoShape, shownAspect, verticalAspect } from './VideoShape.js';
 
 const log = logger.create('UsbAvPlayer');
 
@@ -690,11 +690,18 @@ export class UsbAvPlayer {
 
     _applyDisplay() {
         if (!this._avplay || !this._isVideo) return;
+        // First: turning moves the origin, so the rectangle has to be set after it
+        if (this._rotation) {
+            try {
+                this._avplay.setDisplayRotation(ROTATIONS[this._rotation]);
+            } catch (err) {
+                log.warn('setDisplayRotation failed', err && (err.name || err.message));
+            }
+        }
         try {
             const w = window.innerWidth || 1920;
             const h = window.innerHeight || 1080;
-            const shown = isSideways(this._rotation) && this._videoAspect ? 1 / this._videoAspect : this._videoAspect;
-            const vertical = verticalAspect(this._aspectRatio, shown);
+            const vertical = verticalAspect(this._aspectRatio, shownAspect(this._videoAspect, this._rotation));
             if (vertical) {
                 const r = fitRect(vertical, w, h);
                 this._avplay.setDisplayRect(r.x, r.y, r.width, r.height);
@@ -705,13 +712,6 @@ export class UsbAvPlayer {
             }
         } catch (err) {
             log.warn('Display setup failed', err && err.message);
-        }
-        if (this._rotation) {
-            try {
-                this._avplay.setDisplayRotation(ROTATIONS[this._rotation]);
-            } catch (err) {
-                log.warn('setDisplayRotation failed', err && (err.name || err.message));
-            }
         }
     }
 

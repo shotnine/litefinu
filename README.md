@@ -20,7 +20,7 @@ Open it from **USB** in the sidebar, or **Browse USB** on the server-connect and
 - A subtitle file next to the video with the same name (`Movie.srt`, `Movie.en.srt`) loads automatically.
 - Unfinished files resume where you stopped; when a file ends, the next one in the folder plays.
 - Uses the TV's native AVPlay engine, so it plays whatever the TV itself can decode.
-- **Vertical phone videos** are sized by the app, for USB files and server videos, because Samsung TVs tend to stretch them. If one still looks wrong, choose **Settings > Aspect Ratio > Vertical** in the player (remembered per USB file); **Rotate** turns a picture that lies on its side.
+- **Vertical phone videos** are sized by the app, for USB files and server videos, because Samsung TVs tend to stretch them. If one still looks wrong, choose **Settings > Aspect Ratio > Vertical** in the player (remembered per USB file); **Rotate** (left of Settings) turns a picture that lies on its side, and is remembered.
 
 ## Updates (LiteFinU)
 

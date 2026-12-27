@@ -3955,6 +3955,11 @@ export class JellyfinPlayer extends EventEmitter {
         return this._backendType === 'tizen';
     }
 
+    /** LiteFinU: see TizenAVPlayer.rotate() */
+    rotate() {
+        return this.offersVertical ? this._backend?.rotate?.() ?? null : null;
+    }
+
     /**
      * Set aspect ratio mode
      * @param {string} mode - 'auto', 'zoom', 'stretch'

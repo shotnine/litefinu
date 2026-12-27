@@ -22,6 +22,30 @@ export function isSideways(degrees) {
 }
 
 /**
+ * Width / height on screen once the picture is turned by the app.
+ *
+ * A vertical video is only turned because the TV shows it lying on its side, so
+ * it ends up upright. A landscape one swaps with every quarter turn.
+ *
+ * @param {number} aspect - True width / height of the video, 0 when unknown
+ * @param {number} rotation - Degrees the app turns it
+ * @returns {number}
+ */
+export function shownAspect(aspect, rotation) {
+    return aspect > 1 && isSideways(rotation) ? 1 / aspect : aspect;
+}
+
+/**
+ * Next step of the Rotate button. The first one follows the file's own note
+ * ("rotation": -90 means it needs a quarter turn clockwise), so it is most
+ * likely the right one.
+ */
+export function nextRotation(current, noted) {
+    if (!current && isSideways(noted)) return ((-noted % 360) + 360) % 360;
+    return (current + 90) % 360;
+}
+
+/**
  * Width / height the player has to enforce, or 0 to leave the sizing to the TV.
  *
  * @param {string} mode - Aspect ratio setting; 'vertical' forces an upright shape

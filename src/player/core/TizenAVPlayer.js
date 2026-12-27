@@ -7,7 +7,8 @@
  * @module core/TizenAVPlayer
  */
 
-import { isSideways, verticalAspect } from '../../tizen/VideoShape.js';
+import { isSideways, nextRotation, shownAspect, verticalAspect } from '../../tizen/VideoShape.js';
+import { storage } from '../../utils/StorageService.js';
 import { MediaHelper } from './MediaHelper.js';
 import { isAudioOnlyMediaSource } from './StreamUtils.js';
 import { logger } from '../../utils/Logger.js';
@@ -452,7 +453,7 @@ export class TizenAVPlayer {
      *
      * @private
      */
-    _applyDisplayGeometry() {
+    _applyDisplayGeometry(turned = false) {
         if (!this._avplay || this._isSuspended || this._nativeSeekInFlight) return;
 
         // Display geometry APIs require an opened media session (IDLE/READY/PLAYING/PAUSED)
@@ -474,6 +475,7 @@ export class TizenAVPlayer {
         const cTop = (rect && rect.top) || 0;
 
         const mode = this._aspectRatio || 'auto';
+        if (!turned) this._applyRotation();
 
         try {
             // ================================================================
@@ -586,16 +588,82 @@ export class TizenAVPlayer {
         }
     }
 
+    // ── LiteFinU: vertical video ────────────────────────────────────────────
+
+    /** @private */
+    _videoStream() {
+        const options = this._currentPlayOptions || {};
+        const streams = options.mediaSource?.MediaStreams || options.item?.MediaStreams || [];
+        return streams.find((s) => s && s.Type === 'Video') || {};
+    }
+
     /**
-     * LiteFinU: width / height as shown. Phone videos are stored sideways with a
-     * rotation, which Jellyfin reports next to the stored (landscape) size.
+     * Width / height as shown. Phone videos are stored sideways with a rotation,
+     * which Jellyfin reports next to the stored (landscape) size.
      * @private
      */
     _shownAspect(aspect) {
-        const options = this._currentPlayOptions || {};
-        const streams = options.mediaSource?.MediaStreams || options.item?.MediaStreams || [];
-        const video = streams.find((s) => s && s.Type === 'Video');
-        return aspect > 1 && video && isSideways(video.Rotation) ? 1 / aspect : aspect;
+        const upright = aspect > 1 && isSideways(this._videoStream().Rotation) ? 1 / aspect : aspect;
+        return shownAspect(upright, this._rotation());
+    }
+
+    /**
+     * Where a rotation is remembered: for the video, and for vertical videos of the
+     * same kind, because a TV that leaves one on its side does so with all of them.
+     * @private
+     */
+    _rotationKeys() {
+        const video = this._videoStream();
+        const id = this._currentPlayOptions?.item?.Id;
+        const width = Number(video.Width) || 0;
+        const height = Number(video.Height) || 0;
+        const keys = id ? [`litefinu:rotation:${id}`] : [];
+        if (height > width || isSideways(video.Rotation)) {
+            const size = Math.max(width, height) > 1920 ? 'large' : 'small';
+            keys.push(`litefinu:rotation:kind:${video.Codec || ''}:${Number(video.Rotation) || 0}:${size}`);
+        }
+        return keys;
+    }
+
+    /** @private */
+    _rotation() {
+        for (const key of this._rotationKeys()) {
+            const saved = storage.getItem(key);
+            if (saved !== null && saved !== undefined) return Number(saved) || 0;
+        }
+        return 0;
+    }
+
+    /** Turning moves the origin, so this comes before setDisplayRect(). @private */
+    _applyRotation() {
+        const degrees = this._rotation();
+        if (!degrees && !this._turned) return true;
+        try {
+            this._avplay.setDisplayRotation(`PLAYER_DISPLAY_ROTATION_${degrees || 'NONE'}`);
+            this._turned = degrees !== 0;
+            return true;
+        } catch (e) {
+            log.warn('setDisplayRotation failed:', e?.name || e);
+            return false;
+        }
+    }
+
+    /**
+     * Turn the picture a quarter further and remember it.
+     * @returns {number|null} The new rotation, or null when the TV can't do it (now)
+     */
+    rotate() {
+        if (!this._avplay || this._isSuspended || this._nativeSeekInFlight) return null;
+        const keys = this._rotationKeys();
+        const before = keys.map((key) => storage.getItem(key));
+        const next = nextRotation(this._rotation(), Number(this._videoStream().Rotation) || 0);
+        keys.forEach((key) => storage.setItem(key, String(next)));
+        if (!keys.length || !this._applyRotation()) {
+            keys.forEach((key, i) => (before[i] === null ? storage.removeItem(key) : storage.setItem(key, before[i])));
+            return null;
+        }
+        this._applyDisplayGeometry(true);
+        return next;
     }
 
     /**

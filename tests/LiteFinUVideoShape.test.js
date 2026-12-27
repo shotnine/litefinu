@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fitRect, isSideways, readMp4Shape, readUsbVideoShape, verticalAspect } from '../src/tizen/VideoShape.js';
+import {
+    fitRect,
+    isSideways,
+    nextRotation,
+    readMp4Shape,
+    readUsbVideoShape,
+    shownAspect,
+    verticalAspect
+} from '../src/tizen/VideoShape.js';
 
 const u32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const box = (type, body) => [...u32(body.length + 8), ...[...type].map((c) => c.charCodeAt(0)), ...body];
@@ -121,4 +129,62 @@ test('server player uses the rotation Jellyfin reports', async () => {
     assert.deepEqual(show({ Width: 1920, Height: 1080, AspectRatio: '16:9' }, 'auto'), [1920, 1080, 'LETTER_BOX']);
     assert.deepEqual(show({ Width: 1920, Height: 1080, AspectRatio: '16:9' }, 'vertical'), [608, 1080, 'FULL_SCREEN']);
     assert.deepEqual(show(phone, 'stretch'), [1920, 1080, 'FULL_SCREEN']);
+});
+
+test('Rotate starts with the turn the file asks for and then goes round', () => {
+    assert.equal(nextRotation(0, 0), 90);
+    assert.equal(nextRotation(0, -90), 90);
+    assert.equal(nextRotation(0, 90), 270);
+    assert.equal(nextRotation(270, 90), 0);
+    assert.equal(nextRotation(90, 90), 180);
+    // A vertical video is turned to stand upright; a landscape one swaps
+    assert.equal(shownAspect(0.5, 90), 0.5);
+    assert.equal(shownAspect(2, 90), 0.5);
+    assert.equal(shownAspect(2, 180), 2);
+});
+
+test('server player: Rotate stands a sideways vertical video up and remembers it', async () => {
+    const saved = new Map();
+    globalThis.localStorage = {
+        getItem: (k) => (saved.has(k) ? saved.get(k) : null),
+        setItem: (k, v) => saved.set(k, String(v)),
+        removeItem: (k) => saved.delete(k)
+    };
+    const { TizenAVPlayer } = await import('../src/player/core/TizenAVPlayer.js');
+    const open = (id, stream) => {
+        const calls = [];
+        const av = {
+            getState: () => 'PLAYING',
+            setDisplayRotation: (r) => calls.push(r.replace('PLAYER_DISPLAY_ROTATION_', '')),
+            setDisplayRect: (...r) => calls.push(r.join()),
+            setDisplayMethod: () => {}
+        };
+        const player = Object.assign(Object.create(TizenAVPlayer.prototype), {
+            _avplay: av, _aspectRatio: 'auto', container: null,
+            _currentPlayOptions: { item: { Id: id }, mediaSource: { MediaStreams: [{ Type: 'Video', ...stream }] } }
+        });
+        player._applyDisplayGeometry();
+        return { player, av, calls };
+    };
+    const tall = { Width: 1083, Height: 2320, AspectRatio: '27:58', Codec: 'h264' };
+    const upright = '709,0,503,1080';
+
+    const a = open('a', tall);
+    assert.deepEqual(a.calls, [upright]);
+    assert.equal(a.player.rotate(), 90);
+    assert.deepEqual(a.calls.slice(1), ['90', upright], 'turned first, then sized');
+
+    assert.deepEqual(open('a', tall).calls, ['90', upright], 'remembered');
+    assert.deepEqual(open('b', tall).calls, ['90', upright], 'same kind of video');
+    assert.deepEqual(open('c', { Width: 1920, Height: 1080, Codec: 'h264' }).calls, ['0,0,1920,1080'], 'films are left alone');
+
+    const again = open('a', tall);
+    assert.deepEqual([again.player.rotate(), again.player.rotate(), again.player.rotate()], [180, 270, 0]);
+    assert.equal(again.calls.at(-2), 'NONE');
+
+    const old = open('d', tall);
+    old.av.setDisplayRotation = () => { throw new Error('NotSupportedError'); };
+    const before = [...saved];
+    assert.equal(old.player.rotate(), null);
+    assert.deepEqual([...saved], before, 'nothing remembered when the TV refuses');
 });

@@ -29,6 +29,7 @@ import { state } from '../core/StateManager.js';
 import { playQueue } from '../core/PlayQueue.js';
 import { focusManager } from '../ui/FocusManager.js';
 import { layoutManager } from '../ui/LayoutManager.js';
+import { addRotateButton } from '../player/osd/RotateButton.js';
 import OSDController from '../player/osd/OSDController.js';
 import {
     JellyfinPlayer,
@@ -2424,6 +2425,7 @@ class PlayerPage extends Page {
 
         // Mount OSD — this triggers render + event binding
         this._osd.mount(osdContainer);
+        addRotateButton(this._osd);
 
         this._osd?.updateHdrTheme();
 
