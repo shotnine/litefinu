@@ -142,6 +142,8 @@ try {
     await send('Runtime.enable');
     await send('Page.enable');
     await send('Emulation.setUserAgentOverride', { userAgent: UA, platform: 'Linux armv7l' });
+    // The page size of a TV app; full Chrome's own window is shorter than --window-size
+    await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${fakeTv})()` });
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` });
 
@@ -163,6 +165,11 @@ try {
 } catch (err) {
     process.exitCode = 1;
     console.error(`FAILED at: ${step} (${err.message})`);
+    if (send) {
+        const expression = 'JSON.stringify([innerWidth, innerHeight, window.__opened, window.__rect, window.__method])';
+        const seen = await send('Runtime.evaluate', { expression, returnByValue: true }).catch(() => null);
+        console.error('Screen, files opened, picture rectangle, method:', seen?.result?.result?.value);
+    }
     if (errors.length) console.error('Page errors:\n' + errors.slice(0, 5).join('\n'));
     if (send && process.env.SMOKE_SHOT) {
         const shot = await send('Page.captureScreenshot');
