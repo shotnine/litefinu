@@ -47,7 +47,11 @@ export default class AspectRatioMenu extends BaseMenu {
                 // AVPlay hardware display mode honoring stream DAR / PAR tags
                 { id: 'video_aspect_ratio', label: i18n.t('VideoAspectRatio') || 'Video Aspect Ratio', key: 'VideoAspectRatio' },
                 // Fullscreen stretch mode filling the physical display panel
-                { id: 'stretch', label: i18n.t('Stretch'), key: 'Stretch' }
+                { id: 'stretch', label: i18n.t('Stretch'), key: 'Stretch' },
+                // LiteFinU: upright phone videos the TV would stretch
+                ...(this.osd?.player?.offersVertical
+                    ? [{ id: 'vertical', label: i18n.t('AspectVertical'), key: 'AspectVertical' }]
+                    : [])
             ];
         }
 

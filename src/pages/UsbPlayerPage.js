@@ -43,6 +43,7 @@ const log = logger.create('UsbPlayerPage');
 
 const RESUME_KEY_PREFIX = 'usb:resume:';
 const ROTATION_KEY_PREFIX = 'usb:rotation:';
+const VERTICAL_KEY_PREFIX = 'usb:vertical:';
 /** Files watched for less than this start from the beginning next time */
 const RESUME_MIN_MS = 30000;
 /** Files within this of the end count as finished */
@@ -226,6 +227,12 @@ class UsbPlayerPage extends Page {
             if (this._index < this._playlist.length - 1) this._playRelative(1);
             else this._exit();
         });
+        player.on('aspectchange', ({ mode }) => {
+            if (!this._current) return;
+            const key = VERTICAL_KEY_PREFIX + this._current.path;
+            if (mode === 'vertical') storage.setItem(key, '1');
+            else storage.removeItem(key);
+        });
         player.on('error', () => this._fail(i18n.t('UsbPlaybackError')));
         player.on('enginechange', ({ engine, reason }) => {
             const key = reason === 'fallback' ? 'UsbEngineFallback'
@@ -297,6 +304,11 @@ class UsbPlayerPage extends Page {
         this._showSpinner(true);
         this._osd.updateItem(this._itemFor(entry));
 
+        // "Vertical" belongs to one file; the other picture settings carry over
+        const vertical = storage.getItem(VERTICAL_KEY_PREFIX + entry.path) === '1';
+        if (vertical) this._player.setAspectRatio('vertical');
+        else if (this._player.getAspectRatio() === 'vertical') this._player.setAspectRatio('auto');
+
         const resumeMs = this._loadResume(entry);
         const sidecar = this._findSidecarSubtitle();
         log.info('Opening USB file', { path: uriToPath(entry.uri), index: this._index, count: this._playlist.length });
@@ -305,6 +317,7 @@ class UsbPlayerPage extends Page {
             .load({
                 path: uriToPath(entry.uri),
                 uri: entry.uri,
+                entryPath: entry.path,
                 subtitlePath: sidecar ? uriToPath(sidecar.uri) : null,
                 subtitleName: sidecar ? sidecar.name : null,
                 subtitleEntryPath: sidecar ? sidecar.path : null,

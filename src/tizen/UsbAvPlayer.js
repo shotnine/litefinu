@@ -19,6 +19,7 @@
 
 import { logger } from '../utils/Logger.js';
 import { i18n } from '../utils/i18n.js';
+import { fitRect, isSideways, readUsbVideoShape, verticalAspect } from './VideoShape.js';
 
 const log = logger.create('UsbAvPlayer');
 
@@ -31,7 +32,9 @@ export const SIDECAR_SUBTITLE_INDEX = 1000;
 const DISPLAY_MODES = {
     auto: 'PLAYER_DISPLAY_MODE_LETTER_BOX',
     stretch: 'PLAYER_DISPLAY_MODE_FULL_SCREEN',
-    video_aspect_ratio: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO'
+    video_aspect_ratio: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO',
+    // Fills a rectangle of the right shape, see _applyDisplay()
+    vertical: 'PLAYER_DISPLAY_MODE_FULL_SCREEN'
 };
 
 const ROTATIONS = {
@@ -135,6 +138,8 @@ export class UsbAvPlayer {
 
         this._aspectRatio = 'auto';
         this._rotation = 0;
+        /** Width / height as shown without our own rotation, 0 when unknown */
+        this._videoAspect = 0;
         this._speed = 1;
         this._suspended = false;
     }
@@ -193,6 +198,7 @@ export class UsbAvPlayer {
      * @param {boolean} [source.isVideo=true]
      * @param {number} [source.startMs=0] - Resume position
      * @param {number} [source.rotation=0] - Initial rotation in degrees
+     * @param {string} [source.entryPath] - Path for the Tizen filesystem API, to read the video's shape
      * @returns {Promise<void>} Resolves once playback has started
      */
     load(source) {
@@ -214,6 +220,7 @@ export class UsbAvPlayer {
         this._subtitleIndex = -1;
         this._speed = 1;
         this._rotation = ROTATIONS[source.rotation] ? source.rotation : 0;
+        this._videoAspect = 0;
         this.emit('subtitlechange', { text: '' });
 
         if (!this._avplay) return Promise.reject(new Error('AVPlay is not available'));
@@ -277,10 +284,38 @@ export class UsbAvPlayer {
 
         // Track and subtitle calls are refused in READY, so only now
         this._readTracks();
+        this._readShape();
         this.emit('play');
         this.emit('playing');
 
         if (startMs > 0) this.seek(startMs * TICKS_PER_MS);
+    }
+
+    /** Find out whether the video is vertical, and size it accordingly. */
+    _readShape() {
+        if (!this._isVideo) return;
+        try {
+            const current = this._avplay.getCurrentStreamInfo() || [];
+            for (let i = 0; i < current.length; i++) {
+                if (current[i].type !== 'VIDEO') continue;
+                const info = parseExtraInfo(current[i].extra_info);
+                const w = Number(info.Width || info.width) || 0;
+                const h = Number(info.Height || info.height) || 0;
+                if (w && h) this._videoAspect = w / h;
+            }
+        } catch (_) {
+            // The file itself may tell
+        }
+        if (this._videoAspect && this._videoAspect < 1) this._applyDisplay();
+
+        const token = this._token;
+        readUsbVideoShape(this._source.entryPath).then((shape) => {
+            if (!shape || token !== this._token) return;
+            log.info('Video shape', shape);
+            const aspect = shape.width / shape.height;
+            this._videoAspect = isSideways(shape.rotation) ? 1 / aspect : aspect;
+            this._applyDisplay();
+        });
     }
 
     _readTracks() {
@@ -620,7 +655,7 @@ export class UsbAvPlayer {
 
     setAspectRatio(mode) {
         this._aspectRatio = DISPLAY_MODES[mode] ? mode : 'auto';
-        this._applyDisplay();
+        if (this._started) this._applyDisplay();
     }
 
     getAspectRatio() {
@@ -639,6 +674,8 @@ export class UsbAvPlayer {
         if (!this._started) return true;
         try {
             this._avplay.setDisplayRotation(ROTATIONS[degrees]);
+            // Turning it swaps which way round the picture is
+            this._applyDisplay();
             return true;
         } catch (err) {
             log.warn('setDisplayRotation failed', err && (err.name || err.message));
@@ -656,8 +693,16 @@ export class UsbAvPlayer {
         try {
             const w = window.innerWidth || 1920;
             const h = window.innerHeight || 1080;
-            this._avplay.setDisplayRect(0, 0, w, h);
-            this._avplay.setDisplayMethod(DISPLAY_MODES[this._aspectRatio]);
+            const shown = isSideways(this._rotation) && this._videoAspect ? 1 / this._videoAspect : this._videoAspect;
+            const vertical = verticalAspect(this._aspectRatio, shown);
+            if (vertical) {
+                const r = fitRect(vertical, w, h);
+                this._avplay.setDisplayRect(r.x, r.y, r.width, r.height);
+                this._avplay.setDisplayMethod('PLAYER_DISPLAY_MODE_FULL_SCREEN');
+            } else {
+                this._avplay.setDisplayRect(0, 0, w, h);
+                this._avplay.setDisplayMethod(DISPLAY_MODES[this._aspectRatio]);
+            }
         } catch (err) {
             log.warn('Display setup failed', err && err.message);
         }

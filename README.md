@@ -20,6 +20,11 @@ Open it from **USB** in the sidebar, or **Browse USB** on the server-connect and
 - A subtitle file next to the video with the same name (`Movie.srt`, `Movie.en.srt`) loads automatically.
 - Unfinished files resume where you stopped; when a file ends, the next one in the folder plays.
 - Uses the TV's native AVPlay engine, so it plays whatever the TV itself can decode.
+- **Vertical phone videos** are sized by the app, for USB files and server videos, because Samsung TVs tend to stretch them. If one still looks wrong, choose **Settings > Aspect Ratio > Vertical** in the player (remembered per USB file); **Rotate** turns a picture that lies on its side.
+
+## Updates (LiteFinU)
+
+A workflow checks for a new Litefin release every three hours, puts it under the LiteFinU changes, tests the result and publishes it as `litefinu-vX.Y.Z`. If the two conflict, nothing is published and the run fails: merge that Litefin tag into `main` by hand and push, and the next run picks it up.
 
 ---
 

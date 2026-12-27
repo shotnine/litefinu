@@ -3950,6 +3950,11 @@ export class JellyfinPlayer extends EventEmitter {
         }
     }
 
+    /** LiteFinU: whether AspectRatioMenu should offer "Vertical" (Samsung AVPlay only). */
+    get offersVertical() {
+        return this._backendType === 'tizen';
+    }
+
     /**
      * Set aspect ratio mode
      * @param {string} mode - 'auto', 'zoom', 'stretch'

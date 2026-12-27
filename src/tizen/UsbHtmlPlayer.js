@@ -14,6 +14,7 @@
  * ============================================================================
  */
 
+import { fitRect, verticalAspect } from './VideoShape.js';
 import { logger } from '../utils/Logger.js';
 import { SubtitleParser } from '../player/core/SubtitleParser.js';
 import { SIDECAR_SUBTITLE_INDEX } from './UsbAvPlayer.js';
@@ -29,7 +30,8 @@ const MAX_SPEED = 4;
 const OBJECT_FIT = {
     auto: 'contain',
     stretch: 'fill',
-    video_aspect_ratio: 'contain'
+    video_aspect_ratio: 'contain',
+    vertical: 'fill'
 };
 
 export class UsbHtmlPlayer {
@@ -187,6 +189,8 @@ export class UsbHtmlPlayer {
     _start(video, source, token) {
         this._bindVideo(video, token);
         this._readTracks(video);
+        // The size is known now
+        this._applyDisplay();
         const startSec = (source.startMs || 0) / 1000;
         if (startSec > 0) {
             try {
@@ -512,7 +516,17 @@ export class UsbHtmlPlayer {
         const sideways = this._rotation === 90 || this._rotation === 270;
         const w = window.innerWidth || 1920;
         const h = window.innerHeight || 1080;
-        if (sideways) {
+        if (this._aspectRatio === 'vertical') {
+            const own = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 0;
+            const r = fitRect(verticalAspect('vertical', own), w, h);
+            // The box is laid out before it is turned
+            const boxW = sideways ? r.height : r.width;
+            const boxH = sideways ? r.width : r.height;
+            video.style.width = boxW + 'px';
+            video.style.height = boxH + 'px';
+            video.style.top = (h - boxH) / 2 + 'px';
+            video.style.left = (w - boxW) / 2 + 'px';
+        } else if (sideways) {
             // Swap the box so the turned picture fills the screen height
             video.style.width = h + 'px';
             video.style.height = w + 'px';

@@ -7,6 +7,7 @@
  * @module core/TizenAVPlayer
  */
 
+import { isSideways, verticalAspect } from '../../tizen/VideoShape.js';
 import { MediaHelper } from './MediaHelper.js';
 import { isAudioOnlyMediaSource } from './StreamUtils.js';
 import { logger } from '../../utils/Logger.js';
@@ -494,6 +495,13 @@ export class TizenAVPlayer {
             // Inspect video dimensions and presentation aspect ratio metadata
             const dims = this._getVideoDimensions();
 
+            // LiteFinU: size vertical video ourselves, the TV tends to stretch it
+            const vertical = verticalAspect(mode, this._shownAspect(dims.aspectRatio));
+            if (vertical) {
+                dims.aspectRatio = vertical;
+                dims.isAnamorphic = true;
+            }
+
             // ================================================================
             // Anamorphic & Non-Square Pixel Handling
             // ================================================================
@@ -576,6 +584,18 @@ export class TizenAVPlayer {
         } catch (e) {
             log.error('Failed to apply display geometry:', e);
         }
+    }
+
+    /**
+     * LiteFinU: width / height as shown. Phone videos are stored sideways with a
+     * rotation, which Jellyfin reports next to the stored (landscape) size.
+     * @private
+     */
+    _shownAspect(aspect) {
+        const options = this._currentPlayOptions || {};
+        const streams = options.mediaSource?.MediaStreams || options.item?.MediaStreams || [];
+        const video = streams.find((s) => s && s.Type === 'Video');
+        return aspect > 1 && video && isSideways(video.Rotation) ? 1 / aspect : aspect;
     }
 
     /**

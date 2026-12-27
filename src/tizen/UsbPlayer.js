@@ -32,7 +32,7 @@ const DELEGATED = [
     'getCurrentSecondarySubtitleStreamIndex', 'setAudioStreamIndex', 'setSubtitleStreamIndex',
     'setSecondarySubtitleStreamIndex', 'setSubtitleOffset', 'getSubtitleOffset', 'refreshSubtitles',
     'getSubtitleRendererName', 'getChapters', 'nextChapter', 'previousChapter',
-    'setAspectRatio', 'getAspectRatio', 'setRotation', 'getRotation',
+    'getAspectRatio', 'setRotation', 'getRotation',
     'getVolume', 'setVolume', 'isMuted', 'setMuted', 'toggleMute', 'isFullscreen', 'toggleFullscreen',
     'isCurrentMediaHDR', 'isCurrentMediaDolbyVision', 'getCurrentMediaSource', 'getMaxBitrate',
     'getBackendType', 'suspend', 'restore'
@@ -47,6 +47,8 @@ const EVENTS = [
 export class UsbPlayer {
     constructor() {
         this.queuesPostSeekPlay = true;
+        // Read by AspectRatioMenu
+        this.offersVertical = true;
         this._listeners = {};
         this._engines = { avplay: new UsbAvPlayer(), html5: new UsbHtmlPlayer() };
         this._kind = PlayerSettings.get('playerBackend') === 'html5' || !this._engines.avplay.isSupported()
@@ -264,6 +266,13 @@ export class UsbPlayer {
                     }
                 );
             });
+    }
+
+    setAspectRatio(mode) {
+        // Both, so it holds when the engine is swapped
+        this._engines.avplay.setAspectRatio(mode);
+        this._engines.html5.setAspectRatio(mode);
+        this.emit('aspectchange', { mode: this.engine.getAspectRatio() });
     }
 
     // ========================================================================
